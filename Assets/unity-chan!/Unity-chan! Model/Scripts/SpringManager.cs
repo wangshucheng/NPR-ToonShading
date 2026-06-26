@@ -1,4 +1,4 @@
-﻿//
+//
 //SpingManager.cs for unity-chan!
 //
 //Original Script is here:
@@ -10,72 +10,105 @@
 //           Y.Ebata
 //
 using UnityEngine;
-using System.Collections;
+using System.Reflection;
 
 namespace UnityChan
 {
 	public class SpringManager : MonoBehaviour
 	{
-		//Kobayashi
-		// DynamicRatio is paramater for activated level of dynamic animation 
 		public float dynamicRatio = 1.0f;
 
-		//Ebata
-		public float			stiffnessForce;
-		public AnimationCurve	stiffnessCurve;
-		public float			dragForce;
-		public AnimationCurve	dragCurve;
+		public float stiffnessForce;
+		public AnimationCurve stiffnessCurve;
+		public float dragForce;
+		public AnimationCurve dragCurve;
 		public SpringBone[] springBones;
 
-		void Start ()
+		private FieldInfo stiffnessField;
+		private FieldInfo dragField;
+		private bool curvesInitialized = false;
+
+		void Start()
 		{
-			UpdateParameters ();
+			InitializeCurves();
+			UpdateParameters();
 		}
-	
-		void Update ()
+
+		void InitializeCurves()
+		{
+			if (springBones == null || springBones.Length == 0)
+				return;
+
+			SpringBone firstBone = springBones[0];
+			if (firstBone != null)
+			{
+				stiffnessField = typeof(SpringBone).GetField("stiffnessForce", BindingFlags.Instance | BindingFlags.Public);
+				dragField = typeof(SpringBone).GetField("dragForce", BindingFlags.Instance | BindingFlags.Public);
+			}
+			curvesInitialized = true;
+		}
+
+		void Update()
 		{
 #if UNITY_EDITOR
-		//Kobayashi
-		if(dynamicRatio >= 1.0f)
-			dynamicRatio = 1.0f;
-		else if(dynamicRatio <= 0.0f)
-			dynamicRatio = 0.0f;
-		//Ebata
-		UpdateParameters();
+			if (dynamicRatio >= 1.0f)
+				dynamicRatio = 1.0f;
+			else if (dynamicRatio <= 0.0f)
+				dynamicRatio = 0.0f;
+			UpdateParameters();
 #endif
 		}
-	
-		private void LateUpdate ()
+
+		private void LateUpdate()
 		{
-			//Kobayashi
-			if (dynamicRatio != 0.0f) {
-				for (int i = 0; i < springBones.Length; i++) {
-					if (dynamicRatio > springBones [i].threshold) {
-						springBones [i].UpdateSpring ();
+			if (springBones == null)
+				return;
+
+			if (dynamicRatio != 0.0f)
+			{
+				for (int i = 0; i < springBones.Length; i++)
+				{
+					SpringBone bone = springBones[i];
+					if (bone != null && dynamicRatio > bone.threshold)
+					{
+						bone.UpdateSpring();
 					}
 				}
 			}
 		}
 
-		private void UpdateParameters ()
+		private void UpdateParameters()
 		{
-			UpdateParameter ("stiffnessForce", stiffnessForce, stiffnessCurve);
-			UpdateParameter ("dragForce", dragForce, dragCurve);
+			if (springBones == null || springBones.Length == 0)
+				return;
+
+			if (!curvesInitialized)
+				InitializeCurves();
+
+			UpdateParameter(stiffnessField, stiffnessForce, stiffnessCurve);
+			UpdateParameter(dragField, dragForce, dragCurve);
 		}
-	
-		private void UpdateParameter (string fieldName, float baseValue, AnimationCurve curve)
+
+		private void UpdateParameter(FieldInfo prop, float baseValue, AnimationCurve curve)
 		{
-			var start = curve.keys [0].time;
-			var end = curve.keys [curve.length - 1].time;
-			//var step	= (end - start) / (springBones.Length - 1);
-		
-			var prop = springBones [0].GetType ().GetField (fieldName, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public);
-		
-			for (int i = 0; i < springBones.Length; i++) {
-				//Kobayashi
-				if (!springBones [i].isUseEachBoneForceSettings) {
-					var scale = curve.Evaluate (start + (end - start) * i / (springBones.Length - 1));
-					prop.SetValue (springBones [i], baseValue * scale);
+			if (prop == null || curve == null || curve.length == 0)
+				return;
+
+			var start = curve.keys[0].time;
+			var end = curve.keys[curve.length - 1].time;
+			int boneCount = springBones.Length;
+
+			for (int i = 0; i < boneCount; i++)
+			{
+				SpringBone bone = springBones[i];
+				if (bone == null)
+					continue;
+
+				if (!bone.isUseEachBoneForceSettings)
+				{
+					float t = boneCount > 1 ? (end - start) * i / (boneCount - 1) : 0f;
+					var scale = curve.Evaluate(start + t);
+					prop.SetValue(bone, baseValue * scale);
 				}
 			}
 		}
