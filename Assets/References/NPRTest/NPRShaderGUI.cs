@@ -1,40 +1,39 @@
 using UnityEngine;
-using UnityEngine.Rendering;
 using UnityEditor;
 
 public class NPRShaderGUI : ShaderGUI
 {
     Material target;
-
-    //让所有方法都能访问这两个属性
     MaterialEditor materialEditor;
     MaterialProperty[] properties;
 
-    //第一个参数是对MaterialEditor的引用。该对象管理当前选定材质的检查器。第二个属性是包含该材质属性的数组
     public override void OnGUI(MaterialEditor materialEditor, MaterialProperty[] properties)
     {
-        //给这些属性赋值
         this.target = materialEditor.target as Material;
         this.materialEditor = materialEditor;
         this.properties = properties;
-        DoMain();//主帖图部分
+        DoMain();
     }
 
     void DoMain()
     {
         GUILayout.Label("Main Maps", EditorStyles.boldLabel);
         MaterialProperty mainTex = FindProperty("_MainTex");
-        materialEditor.TexturePropertySingleLine(MakeLabel(mainTex, "Albedo(RGB)"), mainTex, FindProperty("_MainColor"));//将这组件绑定到可视化编辑器上面
-        materialEditor.TextureScaleOffsetProperty(mainTex);//这个函数让编辑器显示Tiling和Offset属性
+        materialEditor.TexturePropertySingleLine(MakeLabel(mainTex, "Albedo(RGB)"), mainTex, FindProperty("_MainColor"));
+        materialEditor.TextureScaleOffsetProperty(mainTex);
         DoRamp();
         DoMetal();
         DoLightMapShadow();
         DoFaceShadow();
-
         DoSpecular();
         DoShadow();
         DoRimColor();
         DoOutLine();
+
+        GUILayout.Space(10);
+        materialEditor.RenderQueueField();
+        materialEditor.EnableInstancingField();
+        materialEditor.DoubleSidedGIField();
     }
 
     void DoRamp()
@@ -50,30 +49,26 @@ public class NPRShaderGUI : ShaderGUI
         GUILayout.Space(10);
         GUILayout.Label("Metal Maps", EditorStyles.boldLabel);
         MaterialProperty MetalMaps = FindProperty("_MetalTex");
-        materialEditor.TexturePropertySingleLine(MakeLabel(MetalMaps, "MetalMap"), MetalMaps);
+        materialEditor.TexturePropertySingleLine(MakeLabel(MetalMaps, "MetalMap(RGB=Color, A=Mask)"), MetalMaps);
     }
 
     void DoRimColor()
     {
         GUILayout.Space(10);
-        GUILayout.Label("Rim Control", EditorStyles.boldLabel);
-        // MaterialProperty RimColor = FindProperty("_RimColor");
-        // materialEditor.ColorProperty(RimColor,"RimColor");
-
-        // MaterialProperty RimMax = FindProperty("_RimMax");
-        // materialEditor.RangeProperty(RimMax,"RimMax");
-
-        // MaterialProperty RimMin = FindProperty("_RimMin");
-        // materialEditor.RangeProperty(RimMin,"RimMin");
+        GUILayout.Label("Rim Control (Depth-based)", EditorStyles.boldLabel);
 
         MaterialProperty RimColor = FindProperty("_RimColor");
         materialEditor.ColorProperty(RimColor, "RimColor");
 
         MaterialProperty OffsetMul = FindProperty("_OffsetMul");
-        materialEditor.RangeProperty(OffsetMul, "_RimWidth");
+        materialEditor.RangeProperty(OffsetMul, "Rim Width");
 
         MaterialProperty Threshold = FindProperty("_Threshold");
-        materialEditor.RangeProperty(Threshold, "_Threshold");
+        materialEditor.RangeProperty(Threshold, "Depth Threshold");
+
+        MaterialProperty RimSmooth = FindProperty("_RimSmooth");
+        if (HasProperty("_RimSmooth"))
+            materialEditor.RangeProperty(RimSmooth, "Rim Smooth");
     }
 
     void DoOutLine()
@@ -87,8 +82,11 @@ public class NPRShaderGUI : ShaderGUI
         MaterialProperty OutLineColor = FindProperty("_OutLineColor");
         materialEditor.ColorProperty(OutLineColor, "OutLineColor");
 
-        MaterialProperty Factor = FindProperty("_Factor");
-        materialEditor.RangeProperty(Factor, "Factor");
+        if (HasProperty("_Factor"))
+        {
+            MaterialProperty Factor = FindProperty("_Factor");
+            materialEditor.RangeProperty(Factor, "Normal/Vertex Factor");
+        }
     }
 
     void DoSpecular()
@@ -96,12 +94,11 @@ public class NPRShaderGUI : ShaderGUI
         GUILayout.Space(10);
         GUILayout.Label("Specular Control", EditorStyles.boldLabel);
 
-        MaterialProperty SpecualrColor = FindProperty("_SpecularColor");
-        materialEditor.ColorProperty(SpecualrColor, "SpecualrColor");
+        MaterialProperty SpecularColor = FindProperty("_SpecularColor");
+        materialEditor.ColorProperty(SpecularColor, "SpecularColor");
 
         MaterialProperty SpecularGloss = FindProperty("_SpecularGloss");
         materialEditor.RangeProperty(SpecularGloss, "SpecularGloss");
-
     }
 
     void DoShadow()
@@ -124,22 +121,26 @@ public class NPRShaderGUI : ShaderGUI
         GUILayout.Space(10);
         GUILayout.Label("FaceShadowMap", EditorStyles.boldLabel);
         MaterialProperty map = FindProperty("_FaceShadowMap");
-        EditorGUI.BeginChangeCheck();//检查方法是否有更改
+        EditorGUI.BeginChangeCheck();
         materialEditor.TexturePropertySingleLine(
-            MakeLabel(map, "FaceShadow"), map,
-            map.textureValue ? FindProperty("_FaceShadowOffset") : null//有贴图的时候隐藏滑块
+            MakeLabel(map, "FaceShadow SDF Map"), map,
+            map.textureValue ? FindProperty("_FaceShadowOffset") : null
             );
         if (map.textureValue)
         {
             MaterialProperty FaceShadowMapPow = FindProperty("_FaceShadowMapPow");
-            materialEditor.RangeProperty(FaceShadowMapPow, "_FaceShadowMapPow");
+            materialEditor.RangeProperty(FaceShadowMapPow, "Shadow Power");
 
-            MaterialProperty WhetherFixLight = FindProperty("_IgnoreLightY");
-            materialEditor.FloatProperty(WhetherFixLight, "_IgnoreLightY");
+            if (HasProperty("_IgnoreLightY"))
+            {
+                MaterialProperty WhetherFixLight = FindProperty("_IgnoreLightY");
+                materialEditor.FloatProperty(WhetherFixLight, "Fix Light Y");
+            }
         }
         if (EditorGUI.EndChangeCheck())
         {
-            SetKeyword("_FACESHADOW_MAP", map.textureValue);//将面部阴影定义为关键字
+            RecordAction("Face Shadow Map");
+            SetKeyword("_FACESHADOW_MAP", map.textureValue);
         }
     }
 
@@ -148,17 +149,30 @@ public class NPRShaderGUI : ShaderGUI
         GUILayout.Space(10);
         GUILayout.Label("LightShadow", EditorStyles.boldLabel);
         MaterialProperty map = FindProperty("_LightShadowMap");
-        materialEditor.TexturePropertySingleLine(MakeLabel(map, "LightShadow"), map);
+        materialEditor.TexturePropertySingleLine(MakeLabel(map, "Shadow Mask (G=threshold, A=mask)"), map);
     }
 
-
-    //工具函数部分
     MaterialProperty FindProperty(string name)
     {
         return FindProperty(name, properties);
     }
 
-    static GUIContent staticLabel = new GUIContent();//替换文本和工具提示函数
+    MaterialProperty FindProperty(string name, bool propertyIsMandatory)
+    {
+        return FindProperty(name, properties, propertyIsMandatory);
+    }
+
+    bool HasProperty(string name)
+    {
+        for (int i = 0; i < properties.Length; i++)
+        {
+            if (properties[i].name == name)
+                return true;
+        }
+        return false;
+    }
+
+    static GUIContent staticLabel = new GUIContent();
     static GUIContent MakeLabel(string text, string tooltip = null)
     {
         staticLabel.text = text;
@@ -167,7 +181,7 @@ public class NPRShaderGUI : ShaderGUI
     }
 
     static GUIContent MakeLabel(MaterialProperty property, string tooltip = null)
-    {//直接从属性中得到文本和提示
+    {
         staticLabel.text = property.displayName;
         staticLabel.tooltip = tooltip;
         return staticLabel;
@@ -175,29 +189,17 @@ public class NPRShaderGUI : ShaderGUI
 
     void SetKeyword(string keyword, bool state)
     {
-        if (state)
-        {//foreach遍历所有的目标材质，不然只会有第一个材质有相应的操作
-            foreach (Material m in materialEditor.targets)
-            {
-                m.EnableKeyword(keyword);//使用该方法将关键字添加到着色器中
-            }
-        }
-        else
+        foreach (Material m in materialEditor.targets)
         {
-            foreach (Material m in materialEditor.targets)
-            {
-                m.DisableKeyword(keyword);//使用该方法将关键字添加到着色器中
-            }
+            if (state)
+                m.EnableKeyword(keyword);
+            else
+                m.DisableKeyword(keyword);
         }
-    }
-
-    bool IsKeywordEnabled(string keyword)
-    {
-        return target.IsKeywordEnabled(keyword);
     }
 
     void RecordAction(string label)
     {
-        materialEditor.RegisterPropertyChangeUndo(label);//支持撤销操作
+        materialEditor.RegisterPropertyChangeUndo(label);
     }
 }

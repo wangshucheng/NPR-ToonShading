@@ -1,4 +1,4 @@
-﻿//
+//
 //RandomWind.cs for unity-chan!
 //
 //Original Script is here:
@@ -7,39 +7,48 @@
 //https://twitter.com/ricopin416
 //
 using UnityEngine;
-using System.Collections;
 
 namespace UnityChan
 {
 	public class RandomWind : MonoBehaviour
 	{
 		private SpringBone[] springBones;
+		private SpringManager springManager;
 		public bool isWindActive = true;
 
-		// Use this for initialization
-		void Start ()
+		void Start()
 		{
-			springBones = GetComponent<SpringManager> ().springBones;
+			springManager = GetComponent<SpringManager>();
+			if (springManager != null)
+			{
+				springBones = springManager.springBones;
+			}
 		}
 
-		// Update is called once per frame
-		void Update ()
+		void Update()
 		{
+			if (springBones == null)
+				return;
+
 			Vector3 force = Vector3.zero;
-			if (isWindActive) {
-				force = new Vector3 (Mathf.PerlinNoise (Time.time, 0.0f) * 0.005f, 0, 0);
+			if (isWindActive)
+			{
+				force = new Vector3(Mathf.PerlinNoise(Time.time, 0.0f) * 0.005f, 0, 0);
 			}
 
-			for (int i = 0; i < springBones.Length; i++) {
-				springBones [i].springForce = force;
+			for (int i = 0; i < springBones.Length; i++)
+			{
+				if (springBones[i] != null)
+				{
+					springBones[i].springForce = force;
+				}
 			}
 		}
 
-		void OnGUI ()
+		void OnGUI()
 		{
-			Rect rect1 = new Rect (10, Screen.height - 40, 400, 30);
-			isWindActive = GUI.Toggle (rect1, isWindActive, "Random Wind");
+			Rect rect1 = new Rect(10, Screen.height - 40, 400, 30);
+			isWindActive = GUI.Toggle(rect1, isWindActive, "Random Wind");
 		}
-
 	}
 }

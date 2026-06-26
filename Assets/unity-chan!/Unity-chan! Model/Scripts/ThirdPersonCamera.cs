@@ -1,83 +1,90 @@
-﻿//
+//
 // Unityちゃん用の三人称カメラ
 // 
 // 2013/06/07 N.Kobyasahi
 //
 using UnityEngine;
-using System.Collections;
 
 namespace UnityChan
 {
 	public class ThirdPersonCamera : MonoBehaviour
 	{
-		public float smooth = 3f;		// カメラモーションのスムーズ化用変数
-		Transform standardPos;			// the usual position for the camera, specified by a transform in the game
-		Transform frontPos;			// Front Camera locater
-		Transform jumpPos;			// Jump Camera locater
-	
-		// スムーズに繋がない時（クイック切り替え）用のブーリアンフラグ
-		bool bQuickSwitch = false;	//Change Camera Position Quickly
-	
-	
-		void Start ()
+		public float smooth = 3f;
+		Transform standardPos;
+		Transform frontPos;
+		Transform jumpPos;
+
+		bool bQuickSwitch = false;
+
+		void Start()
 		{
-			// 各参照の初期化
-			standardPos = GameObject.Find ("CamPos").transform;
-		
-			if (GameObject.Find ("FrontPos"))
-				frontPos = GameObject.Find ("FrontPos").transform;
+			GameObject camPosObj = GameObject.Find("CamPos");
+			if (camPosObj != null)
+			{
+				standardPos = camPosObj.transform;
+				transform.position = standardPos.position;
+				transform.forward = standardPos.forward;
+			}
 
-			if (GameObject.Find ("JumpPos"))
-				jumpPos = GameObject.Find ("JumpPos").transform;
+			GameObject frontPosObj = GameObject.Find("FrontPos");
+			if (frontPosObj != null)
+				frontPos = frontPosObj.transform;
 
-			//カメラをスタートする
-			transform.position = standardPos.position;	
-			transform.forward = standardPos.forward;	
+			GameObject jumpPosObj = GameObject.Find("JumpPos");
+			if (jumpPosObj != null)
+				jumpPos = jumpPosObj.transform;
 		}
-	
-		void FixedUpdate ()	// このカメラ切り替えはFixedUpdate()内でないと正常に動かない
+
+		void FixedUpdate()
 		{
-		
-			if (Input.GetButton ("Fire1")) {	// left Ctlr	
-				// Change Front Camera
-				setCameraPositionFrontView ();
-			} else if (Input.GetButton ("Fire2")) {	//Alt	
-				// Change Jump Camera
-				setCameraPositionJumpView ();
-			} else {	
-				// return the camera to standard position and direction
-				setCameraPositionNormalView ();
+			if (standardPos == null)
+				return;
+
+			if (Input.GetButton("Fire1"))
+			{
+				setCameraPositionFrontView();
+			}
+			else if (Input.GetButton("Fire2"))
+			{
+				setCameraPositionJumpView();
+			}
+			else
+			{
+				setCameraPositionNormalView();
 			}
 		}
 
-		void setCameraPositionNormalView ()
+		void setCameraPositionNormalView()
 		{
-			if (bQuickSwitch == false) {
-				// the camera to standard position and direction
-				transform.position = Vector3.Lerp (transform.position, standardPos.position, Time.fixedDeltaTime * smooth);	
-				transform.forward = Vector3.Lerp (transform.forward, standardPos.forward, Time.fixedDeltaTime * smooth);
-			} else {
-				// the camera to standard position and direction / Quick Change
-				transform.position = standardPos.position;	
+			if (bQuickSwitch == false)
+			{
+				transform.position = Vector3.Lerp(transform.position, standardPos.position, Time.fixedDeltaTime * smooth);
+				transform.forward = Vector3.Lerp(transform.forward, standardPos.forward, Time.fixedDeltaTime * smooth);
+			}
+			else
+			{
+				transform.position = standardPos.position;
 				transform.forward = standardPos.forward;
 				bQuickSwitch = false;
 			}
 		}
-	
-		void setCameraPositionFrontView ()
+
+		void setCameraPositionFrontView()
 		{
-			// Change Front Camera
+			if (frontPos == null)
+				return;
 			bQuickSwitch = true;
-			transform.position = frontPos.position;	
+			transform.position = frontPos.position;
 			transform.forward = frontPos.forward;
 		}
 
-		void setCameraPositionJumpView ()
+		void setCameraPositionJumpView()
 		{
-			// Change Jump Camera
+			if (jumpPos == null)
+				return;
 			bQuickSwitch = false;
-			transform.position = Vector3.Lerp (transform.position, jumpPos.position, Time.fixedDeltaTime * smooth);	
-			transform.forward = Vector3.Lerp (transform.forward, jumpPos.forward, Time.fixedDeltaTime * smooth);		
+			transform.position = Vector3.Lerp(transform.position, jumpPos.position, Time.fixedDeltaTime * smooth);
+			transform.forward = Vector3.Lerp(transform.forward, jumpPos.forward, Time.fixedDeltaTime * smooth);
 		}
 	}
 }

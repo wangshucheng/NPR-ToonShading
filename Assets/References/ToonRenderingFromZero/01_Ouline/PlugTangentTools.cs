@@ -1,44 +1,59 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
 public class PlugTangentTools
 {
-    [MenuItem("Tools/ģ��ƽ������д����������")]
-    public static void WirteAverageNormalToTangentToos()
+    [MenuItem("Tools/模型平均法线写入切线数据")]
+    public static void WriteAverageNormalToTangentTools()
     {
+        if (Selection.activeGameObject == null)
+        {
+            Debug.LogWarning("请先选择一个模型物体！");
+            return;
+        }
+
         MeshFilter[] meshFilters = Selection.activeGameObject.GetComponentsInChildren<MeshFilter>();
         foreach (var meshFilter in meshFilters)
         {
-            Mesh mesh = meshFilter.sharedMesh;
-            WirteAverageNormalToTangent(mesh);
+            if (meshFilter.sharedMesh != null)
+            {
+                Mesh mesh = meshFilter.sharedMesh;
+                WriteAverageNormalToTangent(mesh);
+                EditorUtility.SetDirty(mesh);
+            }
         }
 
         SkinnedMeshRenderer[] skinMeshRenders = Selection.activeGameObject.GetComponentsInChildren<SkinnedMeshRenderer>();
         foreach (var skinMeshRender in skinMeshRenders)
         {
-            Mesh mesh = skinMeshRender.sharedMesh;
-            WirteAverageNormalToTangent(mesh);
+            if (skinMeshRender.sharedMesh != null)
+            {
+                Mesh mesh = skinMeshRender.sharedMesh;
+                WriteAverageNormalToTangent(mesh);
+                EditorUtility.SetDirty(mesh);
+            }
         }
+
+        AssetDatabase.SaveAssets();
+        Debug.Log("平均法线写入切线数据完成！");
     }
 
-    private static void WirteAverageNormalToTangent(Mesh mesh)
+    private static void WriteAverageNormalToTangent(Mesh mesh)
     {
         var averageNormalHash = new Dictionary<Vector3, Vector3>();
-        //Debug.Log("mesh.vertexCount:" + mesh.vertexCount);
-        //Debug.Log("mesh.vertices.Length:" + mesh.vertices.Length);
 
         for (var j = 0; j < mesh.vertexCount; j++)
         {
-            if (!averageNormalHash.ContainsKey(mesh.vertices[j]))
+            Vector3 vertex = mesh.vertices[j];
+            if (!averageNormalHash.ContainsKey(vertex))
             {
-                averageNormalHash.Add(mesh.vertices[j], mesh.normals[j]);
+                averageNormalHash.Add(vertex, mesh.normals[j]);
             }
             else
             {
-                averageNormalHash[mesh.vertices[j]] =
-                    (averageNormalHash[mesh.vertices[j]] + mesh.normals[j]).normalized;
+                averageNormalHash[vertex] =
+                    (averageNormalHash[vertex] + mesh.normals[j]).normalized;
             }
         }
 
